@@ -1,13 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
-import RecipeCard from '../components/RecipeCard.astro';
 import RecipeRow from '../components/RecipeRow.astro';
 import { BOOKS, getRecipes, type BookId } from '../books';
 import { getSections, recipesIn } from '../sections';
 import { SITE_TITLE, SITE_TAGLINE, url } from '../site';
 
 const recipes = await getRecipes();
-const favourites = recipes.filter((r) => r.data.favourite);
 const sections = (await getSections()).map((s) => ({
   id: s.id,
   title: s.data.title,
@@ -62,15 +60,6 @@ for (const r of recipes) {
     </ul>
   </nav>
 
-  {favourites.length > 0 && (
-    <section class="favourites" id="favourites" aria-labelledby="fav-title">
-      <h2 id="fav-title" class="section-title"><span aria-hidden="true">★</span> Gunstelinge</h2>
-      <ul class="recipe-grid">
-        {favourites.map((r) => <li><RecipeCard recipe={r} /></li>)}
-      </ul>
-    </section>
-  )}
-
   <section class="finder" aria-label="Find a recipe">
     <label for="q" class="visually-hidden">Search recipes</label>
     <input id="q" class="search" type="search" placeholder="Soek… e.g. botter, melktert, mushrooms" autocomplete="off" />
@@ -82,7 +71,6 @@ for (const r of recipes) {
           {b.name} <span aria-hidden="true">· {b.count}</span>
         </button>
       ))}
-      <button type="button" id="fav-toggle" class="fav-toggle" aria-pressed="false">★ Gunstelinge</button>
     </div>
 
     <div class="filter-row tag-row" role="group" aria-label="Filter by tag">
@@ -138,8 +126,6 @@ for (const r of recipes) {
   const azLinks = [...document.querySelectorAll<HTMLAnchorElement>('.az a')];
   const bookButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-book]')];
   const tagButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tag]')];
-  const favToggle = document.getElementById('fav-toggle') as HTMLButtonElement;
-  const favSection = document.getElementById('favourites');
   const moreTags = document.querySelector<HTMLDetailsElement>('.more-tags');
   const count = document.getElementById('count')!;
   const clear = document.getElementById('clear') as HTMLButtonElement;
@@ -150,7 +136,6 @@ for (const r of recipes) {
     q: params.get('q') ?? '',
     book: params.get('book') ?? '',
     tag: params.get('tag') ?? '',
-    fav: params.get('fav') === '1',
   };
   input.value = state.q;
   // Open "Meer tags" if the chosen tag is in there.
@@ -191,7 +176,6 @@ for (const r of recipes) {
       const ok =
         (!state.book || li.dataset.book === state.book) &&
         (!state.tag || li.dataset.tags!.split('|').includes(state.tag)) &&
-        (!state.fav || li.dataset.fav === 'true') &&
         (!ids || ids.has(li.dataset.id!));
       li.hidden = !ok;
       if (ok) shown++;
@@ -204,10 +188,8 @@ for (const r of recipes) {
 
     for (const b of bookButtons) b.setAttribute('aria-pressed', String(b.dataset.book === state.book));
     for (const b of tagButtons) b.setAttribute('aria-pressed', String(b.dataset.tag === state.tag));
-    favToggle.setAttribute('aria-pressed', String(state.fav));
 
-    const filtering = Boolean(state.q || state.book || state.tag || state.fav);
-    if (favSection) favSection.hidden = filtering;
+    const filtering = Boolean(state.q || state.book || state.tag);
     clear.hidden = !filtering;
     empty.hidden = shown > 0;
     count.textContent = filtering ? `${shown} van ${rows.length} resepte` : `${rows.length} resepte`;
@@ -216,7 +198,6 @@ for (const r of recipes) {
     if (state.q) next.set('q', state.q);
     if (state.book) next.set('book', state.book);
     if (state.tag) next.set('tag', state.tag);
-    if (state.fav) next.set('fav', '1');
     const qs = next.toString();
     history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
   }
@@ -238,12 +219,8 @@ for (const r of recipes) {
       apply();
     });
   }
-  favToggle.addEventListener('click', () => {
-    state.fav = !state.fav;
-    apply();
-  });
   clear.addEventListener('click', () => {
-    Object.assign(state, { book: '', tag: '', fav: false });
+    Object.assign(state, { book: '', tag: '' });
     input.value = '';
     apply();
   });

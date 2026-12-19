@@ -11,7 +11,7 @@ export async function getStaticPaths() {
 }
 
 const { recipe } = Astro.props;
-const { title, tags, serves, time, from, page, favourite } = recipe.data;
+const { title, tags, serves, time, from, page } = recipe.data;
 const book = BOOKS[recipe.book];
 const sections = sectionsOf(recipe, await getSections());
 const { Content } = await render(recipe);
@@ -31,7 +31,7 @@ const filePath = recipe.filePath ?? `recipes/${recipe.id}.md`;
           {sections.map((s, i) => <>{i > 0 && ' · '}<a href={url(`sections/${s.id}/`)}>{s.data.title}</a></>)}
         </p>
       )}
-      <h1 data-pagefind-meta="title">{favourite && <span class="star" title="Gunsteling">★</span>}{title}</h1>
+      <h1 data-pagefind-meta="title">{title}</h1>
       {(serves || time || from) && (
         <dl class="meta">
           {serves && <div><dt>Serves</dt><dd>{serves}</dd></div>}

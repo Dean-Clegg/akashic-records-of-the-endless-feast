@@ -224,10 +224,6 @@ button[aria-pressed='true'] {
   font-size: 0.8rem;
   border-color: var(--rule);
 }
-.fav-toggle {
-  color: var(--gold);
-  border-color: var(--gold);
-}
 .more-tags {
   width: 100%;
   text-align: center;
@@ -273,12 +269,6 @@ button[aria-pressed='true'] {
   content: '—';
   color: var(--gold);
   margin: 0 0.5em;
-}
-.favourites .section-title span {
-  color: var(--gold);
-}
-.favourites {
-  margin-bottom: 1.5rem;
 }
 
 .recipe-grid {
@@ -363,10 +353,6 @@ button[aria-pressed='true'] {
   font-size: 0.85rem;
   font-family: var(--font-caps);
   letter-spacing: 0.03em;
-}
-.star {
-  color: var(--gold);
-  margin-right: 0.3em;
 }
 .book-label {
   font-family: var(--font-caps);

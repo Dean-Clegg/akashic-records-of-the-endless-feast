@@ -17,7 +17,6 @@ const recipes = defineCollection({
       title: z.string().min(1),
       tags: z.array(z.string().min(1)).default([]),
       /** A recipe worth calling out: shown at the top and under the ★ filter. */
-      favourite: z.boolean().default(false),
       serves: z.string().optional(),
       time: z.string().optional(),
       /** Who the recipe comes from, e.g. "Ouma" or the name printed in a cookbook. */

@@ -10,12 +10,10 @@ const { recipe: r } = Astro.props;
 <li
   data-id={r.id}
   data-book={r.book}
-  data-fav={String(r.data.favourite)}
   data-tags={r.data.tags.join('|')}
   data-text={`${r.data.title} ${r.data.tags.join(' ')} ${r.data.from ?? ''} ${BOOKS[r.book].name}`.toLowerCase()}
 >
   <a class="row-title" href={url(`recipes/${r.id}/`)}>
-    {r.data.favourite && <span class="star" title="Gunsteling">★</span>}
     {r.data.title}
   </a>
   <span class="row-meta">

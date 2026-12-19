@@ -21,7 +21,6 @@ Books are listed in `src/books.ts`. A new folder needs an entry there first.
 ---
 title: Melktert           # required
 tags: [dessert, baking]   # optional, used for the tag filter
-favourite: true           # optional, shows under ★ Gunstelinge
 serves: "~10-15 mense"    # optional
 time: "3 ure"             # optional
 from: "Ouma"              # optional: who the recipe comes from

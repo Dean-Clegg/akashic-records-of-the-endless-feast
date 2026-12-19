@@ -14,7 +14,6 @@ export function url(path = ''): string {
 export const RECIPE_TEMPLATE = `---
 title: Recipe name
 tags: [main]
-# favourite: true
 # serves: "4 mense"
 # time: "1 uur"
 # from: "Ouma"
