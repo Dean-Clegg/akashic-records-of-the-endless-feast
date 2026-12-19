@@ -1,0 +1,104 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { BOOKS, getRecipes } from '../../books';
+import { getSections, sectionsOf } from '../../sections';
+import { url, tagUrl, editRecipeUrl } from '../../site';
+
+export async function getStaticPaths() {
+  const recipes = await getRecipes();
+  return recipes.map((recipe) => ({ params: { id: recipe.id }, props: { recipe } }));
+}
+
+const { recipe } = Astro.props;
+const { title, tags, serves, time, from, page, favourite } = recipe.data;
+const book = BOOKS[recipe.book];
+const sections = sectionsOf(recipe, await getSections());
+const { Content } = await render(recipe);
+const filePath = recipe.filePath ?? `recipes/${recipe.id}.md`;
+---
+<Base title={title}>
+  <a class="back" href={url()}>← Alle resepte</a>
+
+  <article class="recipe" data-pagefind-body>
+    <header class="recipe-head">
+      <p class="book-line">
+        <a class={`book-label book-${recipe.book}`} href={url(`?book=${recipe.book}`)}>{book.longName}</a>
+        {page && <span> · bladsy {page}</span>}
+      </p>
+      {sections.length > 0 && (
+        <p class="book-line recipe-sections">
+          {sections.map((s, i) => <>{i > 0 && ' · '}<a href={url(`sections/${s.id}/`)}>{s.data.title}</a></>)}
+        </p>
+      )}
+      <h1 data-pagefind-meta="title">{favourite && <span class="star" title="Gunsteling">★</span>}{title}</h1>
+      {(serves || time || from) && (
+        <dl class="meta">
+          {serves && <div><dt>Serves</dt><dd>{serves}</dd></div>}
+          {time && <div><dt>Time</dt><dd>{time}</dd></div>}
+          {from && <div><dt>From</dt><dd>{from}</dd></div>}
+        </dl>
+      )}
+      <ul class="tags">
+        {tags.map((t) => <li><a class="tag" href={tagUrl(t)} data-pagefind-filter="tag">{t}</a></li>)}
+      </ul>
+    </header>
+
+    <div class="toolbar" data-pagefind-ignore>
+      <button type="button" id="cook" aria-pressed="false">🍳 Cook mode</button>
+      <button type="button" id="print" class="hide-in-cook">🖨 Print</button>
+      <a class="button hide-in-cook" href={editRecipeUrl(filePath)} target="_blank" rel="noopener">✎ Edit this recipe</a>
+    </div>
+    <p class="wake-note" id="wake-note" hidden data-pagefind-ignore></p>
+
+    <div class="recipe-body">
+      <Content />
+    </div>
+  </article>
+</Base>
+
+<script>
+  const cookBtn = document.getElementById('cook') as HTMLButtonElement;
+  const printBtn = document.getElementById('print') as HTMLButtonElement;
+  const note = document.getElementById('wake-note')!;
+
+  let lock: WakeLockSentinel | null = null;
+  let cooking = false;
+
+  async function keepAwake() {
+    if (!('wakeLock' in navigator)) {
+      note.textContent = 'This browser can’t keep the screen on — check your screen timeout.';
+      note.hidden = false;
+      return;
+    }
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      note.hidden = true;
+    } catch {
+      note.textContent = 'The browser didn’t let this page keep the screen on — check your screen timeout.';
+      note.hidden = false;
+    }
+  }
+
+  async function setCooking(on: boolean) {
+    cooking = on;
+    document.body.classList.toggle('cook-mode', on);
+    cookBtn.setAttribute('aria-pressed', String(on));
+    cookBtn.textContent = on ? '✕ Exit cook mode' : '🍳 Cook mode';
+    if (on) {
+      await keepAwake();
+    } else {
+      note.hidden = true;
+      await lock?.release();
+      lock = null;
+    }
+  }
+
+  cookBtn.addEventListener('click', () => setCooking(!cooking));
+  printBtn.addEventListener('click', () => window.print());
+
+  // The browser drops the wake lock when the tab is hidden; take it back on return.
+  document.addEventListener('visibilitychange', () => {
+    if (cooking && document.visibilityState === 'visible') keepAwake();
+  });
+</script>

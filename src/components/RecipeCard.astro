@@ -1,0 +1,20 @@
+---
+import { BOOKS, type Recipe } from '../books';
+import { url, tagUrl } from '../site';
+
+interface Props {
+  recipe: Recipe;
+}
+const { recipe: r } = Astro.props;
+---
+<article class="card">
+  <h3><a href={url(`recipes/${r.id}/`)}>{r.data.title}</a></h3>
+  <p class="card-meta">
+    <span class={`book-label book-${r.book}`}>{BOOKS[r.book].name}</span>
+    {r.data.serves && <span>{r.data.serves}</span>}
+    {r.data.time && <span>{r.data.time}</span>}
+  </p>
+  <ul class="tags">
+    {r.data.tags.map((t) => <li><a class="tag" href={tagUrl(t)}>{t}</a></li>)}
+  </ul>
+</article>

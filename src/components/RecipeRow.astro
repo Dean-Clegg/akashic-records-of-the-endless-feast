@@ -1,0 +1,27 @@
+---
+import { BOOKS, type Recipe } from '../books';
+import { url } from '../site';
+
+interface Props {
+  recipe: Recipe;
+}
+const { recipe: r } = Astro.props;
+---
+<li
+  data-id={r.id}
+  data-book={r.book}
+  data-fav={String(r.data.favourite)}
+  data-tags={r.data.tags.join('|')}
+  data-text={`${r.data.title} ${r.data.tags.join(' ')} ${r.data.from ?? ''} ${BOOKS[r.book].name}`.toLowerCase()}
+>
+  <a class="row-title" href={url(`recipes/${r.id}/`)}>
+    {r.data.favourite && <span class="star" title="Gunsteling">★</span>}
+    {r.data.title}
+  </a>
+  <span class="row-meta">
+    <span class={`book-label book-${r.book}`}>{BOOKS[r.book].name}{r.data.page && ` · bl. ${r.data.page}`}</span>
+    {r.data.serves && <span>{r.data.serves}</span>}
+    {r.data.time && <span>{r.data.time}</span>}
+  </span>
+  <span class="row-tags">{r.data.tags.join(' · ')}</span>
+</li>

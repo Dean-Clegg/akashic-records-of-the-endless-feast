@@ -1,0 +1,74 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import RecipeRow from '../../components/RecipeRow.astro';
+import { getRecipes, type Recipe } from '../../books';
+import { getSections, recipesIn } from '../../sections';
+import { url, editSectionUrl } from '../../site';
+
+export async function getStaticPaths() {
+  const sections = await getSections();
+  return sections.map((section) => ({ params: { id: section.id }, props: { section } }));
+}
+
+const { section } = Astro.props;
+const { title, summary, groups } = section.data;
+const hasNotes = Boolean(section.body?.trim());
+const { Content } = await render(section);
+const recipes = recipesIn(section, await getRecipes());
+
+// Split into the section's groups (e.g. Beesvleis, Hoender); anything left over goes under "Ander".
+type Group = { label: string; items: Recipe[] };
+let lists: Group[];
+if (groups.length) {
+  const placed = new Set<string>();
+  lists = groups.map((g) => {
+    const items = recipes.filter((r) => r.data.tags.includes(g.tag));
+    items.forEach((r) => placed.add(r.id));
+    return { label: g.label, items };
+  });
+  lists.push({ label: 'Ander', items: recipes.filter((r) => !placed.has(r.id)) });
+  lists = lists.filter((l) => l.items.length > 0);
+} else {
+  lists = [{ label: '', items: recipes }];
+}
+---
+<Base title={title} description={summary}>
+  <a class="back" href={url()}>← Alle resepte</a>
+
+  <header class="section-hero">
+    <span class="ornament" aria-hidden="true">❧</span>
+    <h1>{title}</h1>
+    {summary && <p class="tagline">{summary}</p>}
+    <p class="count">{recipes.length} resepte</p>
+  </header>
+
+  {hasNotes ? (
+    <article class="notes" data-pagefind-ignore>
+      <Content />
+      <p class="notes-edit no-print"><a href={editSectionUrl(section.id)} target="_blank" rel="noopener">✎ Edit these notes</a></p>
+    </article>
+  ) : (
+    <p class="notes-empty no-print">
+      <a href={editSectionUrl(section.id)} target="_blank" rel="noopener">✎ Add notes for {title}</a>
+    </p>
+  )}
+
+  {lists.length > 1 && (
+    <nav class="az section-groups" aria-label="Groups">
+      {lists.map((l, i) => l.label && <a href={`#group-${i}`}>{l.label}</a>)}
+    </nav>
+  )}
+
+  <div id="recipes" class="section-recipes">
+    {lists.map((l, i) => (
+      <section>
+        {l.label && <h2 id={`group-${i}`} class="letter">{l.label}</h2>}
+        <ul class="recipe-rows">
+          {l.items.map((r) => <RecipeRow recipe={r} />)}
+        </ul>
+      </section>
+    ))}
+    {recipes.length === 0 && <p class="empty">Nog geen resepte hier nie.</p>}
+  </div>
+</Base>

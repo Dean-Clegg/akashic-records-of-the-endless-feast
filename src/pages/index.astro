@@ -1,0 +1,251 @@
+---
+import Base from '../layouts/Base.astro';
+import RecipeCard from '../components/RecipeCard.astro';
+import RecipeRow from '../components/RecipeRow.astro';
+import { BOOKS, getRecipes, type BookId } from '../books';
+import { getSections, recipesIn } from '../sections';
+import { SITE_TITLE, SITE_TAGLINE, url } from '../site';
+
+const recipes = await getRecipes();
+const favourites = recipes.filter((r) => r.data.favourite);
+const sections = (await getSections()).map((s) => ({
+  id: s.id,
+  title: s.data.title,
+  count: recipesIn(s, recipes).length,
+  hasNotes: Boolean(s.body?.trim()),
+}));
+
+// Books that have recipes in this build.
+const books = (Object.keys(BOOKS) as BookId[])
+  .map((id) => ({ id, ...BOOKS[id], count: recipes.filter((r) => r.book === id).length }))
+  .filter((b) => b.count > 0);
+
+// Most-used tags first; the rest fold away under "Meer tags".
+const tagCounts = new Map<string, number>();
+for (const r of recipes) for (const t of r.data.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'af'));
+const TOP_TAGS = 10;
+const topTags = tags.slice(0, TOP_TAGS);
+const moreTags = tags.slice(TOP_TAGS).sort((a, b) => a[0].localeCompare(b[0], 'af'));
+
+// A–Z groups for the full list.
+const letterOf = (title: string) => {
+  const c = title.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+};
+const groups = new Map<string, typeof recipes>();
+for (const r of recipes) {
+  const l = letterOf(r.data.title);
+  groups.set(l, [...(groups.get(l) ?? []), r]);
+}
+---
+<Base description={SITE_TAGLINE}>
+  <section class="intro">
+    <span class="ornament" aria-hidden="true">❧</span>
+    <h1>{SITE_TITLE}</h1>
+    <p class="tagline">{SITE_TAGLINE}</p>
+  </section>
+
+  <nav aria-labelledby="sections-title">
+    <h2 id="sections-title" class="section-title">Afdelings</h2>
+    <ul class="section-shelf">
+      {sections.map((s) => (
+        <li>
+          <a href={url(`sections/${s.id}/`)}>
+            <span class="shelf-title">{s.title}</span>
+            <span class="shelf-count">
+              {s.count} resepte{s.hasNotes && <span class="shelf-notes" title="Has notes"> · ✎ notas</span>}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  {favourites.length > 0 && (
+    <section class="favourites" id="favourites" aria-labelledby="fav-title">
+      <h2 id="fav-title" class="section-title"><span aria-hidden="true">★</span> Gunstelinge</h2>
+      <ul class="recipe-grid">
+        {favourites.map((r) => <li><RecipeCard recipe={r} /></li>)}
+      </ul>
+    </section>
+  )}
+
+  <section class="finder" aria-label="Find a recipe">
+    <label for="q" class="visually-hidden">Search recipes</label>
+    <input id="q" class="search" type="search" placeholder="Soek… e.g. botter, melktert, mushrooms" autocomplete="off" />
+
+    <div class="filter-row" role="group" aria-label="Filter by book">
+      <button type="button" data-book="" aria-pressed="true">Alle boeke</button>
+      {books.map((b) => (
+        <button type="button" data-book={b.id} aria-pressed="false" title={b.longName}>
+          {b.name} <span aria-hidden="true">· {b.count}</span>
+        </button>
+      ))}
+      <button type="button" id="fav-toggle" class="fav-toggle" aria-pressed="false">★ Gunstelinge</button>
+    </div>
+
+    <div class="filter-row tag-row" role="group" aria-label="Filter by tag">
+      {topTags.map(([tag, n]) => (
+        <button type="button" data-tag={tag} aria-pressed="false">{tag} <span aria-hidden="true">· {n}</span></button>
+      ))}
+      {moreTags.length > 0 && (
+        <details class="more-tags">
+          <summary>Meer tags ({moreTags.length})</summary>
+          <div class="filter-row">
+            {moreTags.map(([tag, n]) => (
+              <button type="button" data-tag={tag} aria-pressed="false">{tag} <span aria-hidden="true">· {n}</span></button>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+
+    <p class="count"><span id="count" aria-live="polite"></span> <button type="button" id="clear" class="link-button" hidden>Clear filters</button></p>
+  </section>
+
+  <section aria-labelledby="all-title">
+    <h2 id="all-title" class="section-title">Alle resepte</h2>
+    <nav class="az" aria-label="Jump to letter">
+      {[...groups.keys()].map((l) => <a href={`#letter-${l}`} data-letter={l}>{l}</a>)}
+    </nav>
+
+    <div id="recipes">
+      {[...groups.entries()].map(([letter, items]) => (
+        <section class="letter-group" data-letter={letter}>
+          <h3 id={`letter-${letter}`} class="letter">{letter}</h3>
+          <ul class="recipe-rows">
+            {items.map((r) => <RecipeRow recipe={r} />)}
+          </ul>
+        </section>
+      ))}
+    </div>
+    <p class="empty" id="empty" hidden>Niks gevind nie — no recipes match.</p>
+  </section>
+</Base>
+
+<script>
+  import { url } from '../site';
+
+  type Pagefind = {
+    init: () => Promise<void>;
+    search: (q: string) => Promise<{ results: { data: () => Promise<{ url: string }> }[] }>;
+  };
+
+  const input = document.getElementById('q') as HTMLInputElement;
+  const rows = [...document.querySelectorAll<HTMLLIElement>('#recipes li[data-id]')];
+  const groups = [...document.querySelectorAll<HTMLElement>('.letter-group')];
+  const azLinks = [...document.querySelectorAll<HTMLAnchorElement>('.az a')];
+  const bookButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-book]')];
+  const tagButtons = [...document.querySelectorAll<HTMLButtonElement>('button[data-tag]')];
+  const favToggle = document.getElementById('fav-toggle') as HTMLButtonElement;
+  const favSection = document.getElementById('favourites');
+  const moreTags = document.querySelector<HTMLDetailsElement>('.more-tags');
+  const count = document.getElementById('count')!;
+  const clear = document.getElementById('clear') as HTMLButtonElement;
+  const empty = document.getElementById('empty')!;
+
+  const params = new URLSearchParams(location.search);
+  const state = {
+    q: params.get('q') ?? '',
+    book: params.get('book') ?? '',
+    tag: params.get('tag') ?? '',
+    fav: params.get('fav') === '1',
+  };
+  input.value = state.q;
+  // Open "Meer tags" if the chosen tag is in there.
+  if (moreTags && state.tag && moreTags.querySelector(`[data-tag="${CSS.escape(state.tag)}"]`)) moreTags.open = true;
+
+  // Full-text search comes from Pagefind, which is built after `astro build`.
+  // In `astro dev` it isn't there, so search falls back to titles, tags and sources.
+  let pagefind: Pagefind | null = null;
+  const pagefindReady = import(/* @vite-ignore */ url('pagefind/pagefind.js'))
+    .then(async (pf: Pagefind) => {
+      await pf.init();
+      pagefind = pf;
+    })
+    .catch(() => {});
+
+  async function matchingIds(q: string): Promise<Set<string> | null> {
+    if (!q) return null;
+    await pagefindReady;
+    if (pagefind) {
+      const res = await pagefind.search(q);
+      const data = await Promise.all(res.results.map((r) => r.data()));
+      // ".../recipes/cookbook/melktert/" → "cookbook/melktert"
+      return new Set(data.map((d) => d.url.split('/recipes/').pop()!.replace(/\/(index\.html)?$/, '')));
+    }
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return new Set(rows.filter((li) => words.every((w) => li.dataset.text!.includes(w))).map((li) => li.dataset.id!));
+  }
+
+  let run = 0;
+  async function apply() {
+    const thisRun = ++run;
+    state.q = input.value.trim();
+    const ids = await matchingIds(state.q);
+    if (thisRun !== run) return; // a newer search started
+
+    let shown = 0;
+    for (const li of rows) {
+      const ok =
+        (!state.book || li.dataset.book === state.book) &&
+        (!state.tag || li.dataset.tags!.split('|').includes(state.tag)) &&
+        (!state.fav || li.dataset.fav === 'true') &&
+        (!ids || ids.has(li.dataset.id!));
+      li.hidden = !ok;
+      if (ok) shown++;
+    }
+    for (const g of groups) g.hidden = !g.querySelector('li:not([hidden])');
+    for (const a of azLinks) {
+      const g = groups.find((x) => x.dataset.letter === a.dataset.letter);
+      a.classList.toggle('off', !g || g.hidden !== false);
+    }
+
+    for (const b of bookButtons) b.setAttribute('aria-pressed', String(b.dataset.book === state.book));
+    for (const b of tagButtons) b.setAttribute('aria-pressed', String(b.dataset.tag === state.tag));
+    favToggle.setAttribute('aria-pressed', String(state.fav));
+
+    const filtering = Boolean(state.q || state.book || state.tag || state.fav);
+    if (favSection) favSection.hidden = filtering;
+    clear.hidden = !filtering;
+    empty.hidden = shown > 0;
+    count.textContent = filtering ? `${shown} van ${rows.length} resepte` : `${rows.length} resepte`;
+
+    const next = new URLSearchParams();
+    if (state.q) next.set('q', state.q);
+    if (state.book) next.set('book', state.book);
+    if (state.tag) next.set('tag', state.tag);
+    if (state.fav) next.set('fav', '1');
+    const qs = next.toString();
+    history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+  }
+
+  let timer: number | undefined;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(apply, 180);
+  });
+  for (const b of bookButtons) {
+    b.addEventListener('click', () => {
+      state.book = b.dataset.book === state.book ? '' : b.dataset.book!;
+      apply();
+    });
+  }
+  for (const b of tagButtons) {
+    b.addEventListener('click', () => {
+      state.tag = b.dataset.tag === state.tag ? '' : b.dataset.tag!;
+      apply();
+    });
+  }
+  favToggle.addEventListener('click', () => {
+    state.fav = !state.fav;
+    apply();
+  });
+  clear.addEventListener('click', () => {
+    Object.assign(state, { book: '', tag: '', fav: false });
+    input.value = '';
+    apply();
+  });
+  apply();
+</script>
