@@ -33,5 +33,5 @@ export async function getRecipes(): Promise<Recipe[]> {
   const all = await getCollection('recipes');
   return all
     .map((entry) => ({ ...entry, book: bookOf(entry) }))
-    .sort((a, b) => a.data.title.localeCompare(b.data.title, 'af', { sensitivity: 'base' }));
+    .sort((a, b) => a.data.title.localeCompare(b.data.title, 'af', { sensitivity: 'base', ignorePunctuation: true }));
 }
