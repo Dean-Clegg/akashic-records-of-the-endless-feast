@@ -1,5 +1,5 @@
 ---
-title: Cheese cake
+title: Fridge Cheesecake
 tags: [dessert]
 ---
 
@@ -38,7 +38,7 @@ tags: [dessert]
 1. 1 eetlepel suurpemoen sap
 1. Smelt saam
 1. Gooi mengsel in gaps van cookies
-1. Sit bak in vrieskak vir eta 10-15 min
+1. Sit bak in vrieskas vir eta 10-15 min
 
 <!-- -->
 
@@ -65,4 +65,4 @@ tags: [dessert]
 
 <!-- -->
 
-1. Wanneer mooi gemix is gooi in bak cookies en wag vir set in vrieskak
+1. Wanneer mooi gemix is gooi in bak cookies en wag vir set in vrieskas
